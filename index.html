@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!DOCTYPE null>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -108,6 +108,30 @@
         // Sync refs with state
         React.useEffect(() => { isPlayingRef.current = isPlaying; }, [isPlaying]);
 
+        /**
+         * Calculates the target's current opacity, dynamically adjusted by the flow factor.
+         * The target naturally fades over its lifetime, but the fade is slowed down 
+         * (i.e., opacity remains higher) when flowFactor is high.
+         */
+        const calculateTargetOpacity = (targetAge, targetLifetime, currentFlowFactor) => {
+          // Normalize age (0 to 1)
+          const normalizedAge = targetAge / targetLifetime;
+          
+          // Base fade: goes from 1.0 to 0.0 over its lifetime
+          const baseOpacity = 1.0 - normalizedAge;
+          
+          // Flow Adjustment: 
+          // Scale the opacity upwards based on flowFactor.
+          // Example: If baseOpacity is 0.2 (near death), and flowFactor is 1.0:
+          // Adjusted Opacity = 0.2 + (1.0 - 0.2) * 1.0 = 1.0 (Target doesn't fade)
+          // If flowFactor is 0.0:
+          // Adjusted Opacity = 0.2 + (1.0 - 0.2) * 0.0 = 0.2 (Standard fade)
+          const opacityBoost = (1.0 - baseOpacity) * currentFlowFactor;
+          
+          return Math.min(1.0, baseOpacity + opacityBoost);
+        };
+
+
         // Game Loop
         const gameLoop = React.useCallback((timestamp) => {
           if (!lastTimeRef.current) lastTimeRef.current = timestamp;
@@ -149,9 +173,9 @@
 
             // 5. Game Logic: Prune expired targets
             setTargets(prev => prev.map(t => ({...t, age: t.age + deltaTime})).filter(t => {
+              // Target is removed if its age exceeds its lifetime
               if (t.age > t.lifetime) {
                 // If it expires naturally, it counts as a miss in the "flow" (breaks rhythm)
-                // We don't deduct score, but we don't add intensity
                 return false;
               }
               return true;
@@ -267,7 +291,7 @@
 
                 <div className="mt-2 text-center text-xs">
                   {flowFactor > 0.6 ? (
-                    <span className="text-green-400 font-bold animate-pulse">TIME DILATION ACTIVE</span>
+                    <span className="className-400 font-bold animate-pulse">TIME DILATION ACTIVE</span>
                   ) : (
                     <span className="text-slate-500">Syncing to Reality...</span>
                   )}
@@ -296,7 +320,7 @@
               {!isPlaying && (
                 <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/60 backdrop-blur-sm">
                   <h1 className="text-4xl font-bold text-white mb-2 tracking-tighter">CHRONO<span className="text-indigo-500">FLOW</span></h1>
-                  <h4 className="text-slate-500  text-white text-center">based on ideas of Mihaly Csikszentmihalyi and Vladimir Druk</h4>
+                  <h4 className="text-slate-500  text-center"><span className="text-indigo-500">based on ideas of Mihaly Csikszentmihalyi and Vladimir Druk</span></h4>
                   <br/>
                   <p className="text-slate-300 mb-8 max-w-md text-center">
                     Click the targets as they appear. The faster you click, the deeper your focus, and the slower "Subjective Time" will move compared to Reality.
@@ -347,6 +371,7 @@
                       width: target.size,
                       height: target.size,
                       backgroundColor: target.color,
+                      opacity: calculateTargetOpacity(target.age, target.lifetime, flowFactor), // <-- NEW LINE
                       animation: `fadeIn 0.2s ease-out`
                     }}
                   >
@@ -425,6 +450,5 @@
       const root = ReactDOM.createRoot(container);
       root.render(<ChronoFlow />);
     </script>
-
 </body>
 </html>
